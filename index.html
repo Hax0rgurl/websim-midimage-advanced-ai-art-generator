@@ -1,0 +1,465 @@
+```html
+<html><head><base href="https://example.com/">
+  <title>MIDIMAGE - Advanced AI Art Generator</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Create stunning AI-generated artwork with MIDIMAGE. Mix styles, customize prompts, and bring your imagination to life.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: 'Poppins', sans-serif; margin: 0; padding: 20px; background-color: #121212; color: #ededed; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { text-align: center; color: #33ffcc; }
+    .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    input, textarea, select, button { padding: 6px; border: 1px solid #333; border-radius: 4px; font-size: 14px; background-color: #1f1f1f; color: #ededed; }
+    button { background-color: #33ffcc; color: #121212; cursor: pointer; height: 30px; line-height: 1; }
+    button:hover { background-color: #29d09d; }
+    .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 5px; margin-bottom: 20px; }
+    .style-option { padding: 5px; text-align: center; cursor: pointer; transition: all 0.3s; font-size: 12px; border: none; color: #33ffcc;}
+    .style-option.active { background-color: #333; }
+    .image-count { font-weight: bold; font-size: 10px; }
+    .count-controls { display: flex; justify-content: center; margin-top: 3px; }
+    .count-controls button { padding: 1px 3px; font-size: 10px; height: auto; background-color: #1f1f1f; color: #33ffcc; }
+    #imageGallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .gallery-item { position: relative; border-radius: 4px; overflow: hidden; background: #1f1f1f; transition: all 0.3s; cursor: pointer; }
+    .gallery-item img { width: 100%; height: auto; display: block; transition: transform 0.3s; border-bottom: 4px solid #33ffcc; }
+    .gallery-item:hover img { transform: scale(1.05); border-color: #29d09d; }
+    .gallery-item.selected { box-shadow: 0 0 0 3px #33ffcc; }
+    .style-label { display: flex; justify-content: space-between; align-items: center; padding: 3px; font-size: 10px; border-top: 1px solid #333; }
+    .checkbox-wrapper { display: flex; align-items: center; }
+    .style-checkbox { appearance: none; width: 10px; height: 10px; border: 2px solid; border-radius: 3px; margin-right: 5px; position: relative; cursor: pointer; }
+    .style-checkbox:checked::after { content: '\2714'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #33ffcc; }
+    .size-options { display: flex; gap: 5px; flex-wrap: wrap; }
+    .size-option { padding: 3px 6px; border: 1px solid #333; border-radius: 4px; cursor: pointer; font-size: 12px; display: flex; align-items: center; color: #33ffcc; }
+    .size-option i { margin-right: 3px; }
+    .size-option.active {background-color: #333; }
+    .gallery-controls, .preset-buttons { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
+    .preset-buttons button { font-size: 12px; padding: 5px; height: auto; }
+    #prompt { resize: vertical; min-height: 38px; flex-grow: 1; background-color: #1f1f1f; color: #ededed; }
+    .image-modal { display: none; position: fixed; z-index: 2; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); }
+    .modal-image-container { position: relative; width: 80%; height: 80%; margin: auto; }
+    .modal-image { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .modal-close { position: absolute; top: 15px; right: 35px; color: #f1f1f1; font-size: 40px; font-weight: bold; cursor: pointer; }
+    .modal-nav { position: absolute; top: 50%; transform: translateY(-50%); font-size: 30px; color: #33ffcc; cursor: pointer; }
+    .modal-prev { left: 20px; }
+    .modal-next { right: 20px; }
+    .modal-actions { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+    .modal-actions button { background-color: #333; color: #33ffcc; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+    .modal-checkbox-wrapper { position: absolute; top: 20px; left: 20px; }
+    .modal-checkbox { appearance: none; width: 16px; height: 16px; border: 2px solid #33ffcc; border-radius: 3px; cursor: pointer; position: relative; }
+    .modal-checkbox:checked::after { content: '\2714'; color: #33ffcc; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MIDIMAGE</h1>
+    <div class="controls">
+      <textarea id="prompt" placeholder="Enter your prompt"></textarea>
+      <input type="text" id="negativePrompt" placeholder="Negative prompt">
+      <div class="size-options">
+        <span class="size-option" data-size="1080x1080" onclick="selectSize(this)"><i class="fas fa-square"></i> 1:1</span>
+        <span class="size-option" data-size="1080x1350" onclick="selectSize(this)"><i class="fas fa-rectangle-portrait"></i> 4:5</span>
+        <span class="size-option" data-size="1080x1920" onclick="selectSize(this)"><i class="fas fa-mobile-alt"></i> 9:16</span>
+        <span class="size-option" data-size="1920x1080" onclick="selectSize(this)"><i class="fas fa-tv"></i> 16:9</span>
+        <span class="size-option" data-size="1600x900" onclick="selectSize(this)"><i class="fas fa-desktop"></i> 16:10</span>
+        <span class="size-option" data-size="2560x1440" onclick="selectSize(this)"><i class="fas fa-film"></i> 21:9</span>
+      </div>
+      <button onclick="startGeneratingImages()">Generate</button>
+      <button id="stopGenerationButton" onclick="stopGeneratingImages()" style="background-color: #e74c3c; display: none;">Stop Generation</button>
+    </div>
+    <div class="preset-buttons">
+      <button onclick="applyPreset('threeEach')">3 Each</button>
+      <button onclick="applyPreset('randomMix')">Random Mix</button>
+      <button onclick="applyPreset('topFive')">Top 5</button>
+      <button onclick="applyPreset('allOne')">All One</button>
+      <button onclick="applyPreset('evenDistribution')">Even Distribution</button>
+      <button onclick="applyPreset('focusedVariation')">Focused Variation</button>
+    </div>
+    <div id="styleGrid" class="style-grid"></div>
+    <div class="gallery-controls">
+      <button onclick="selectAll()">Select All</button>
+      <button onclick="deselectAll()">Deselect All</button>
+      <button onclick="invertSelection()">Invert Select</button>
+      <button onclick="exportSelected()">Export Selected</button>
+      <button onclick="deleteSelected()">Delete Selected</button>
+    </div>
+    <div id="imageGallery"></div>
+  </div>
+
+  <div id="imageModal" class="image-modal">
+    <span class="modal-close" onclick="closeImageModal()">&times;</span>
+    <div class="modal-image-container">
+      <img class="modal-image" id="modalImage">
+      <div class="modal-nav modal-prev" onclick="changeModalImage(-1)">&#10094;</div>
+      <div class="modal-nav modal-next" onclick="changeModalImage(1)">&#10095;</div>
+      <div class="modal-checkbox-wrapper">
+        <input type="checkbox" class="modal-checkbox" id="modalCheckbox" onclick="toggleModalCheckbox()">
+      </div>
+      <div class="modal-actions">
+        <button onclick="downloadModalImage()">Download</button>
+        <button onclick="shareModalImage()">Share</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+  <script>
+    const styles = [
+      {name: "Hyperrealistic", color: "#4a90e2", prompt: "Hyperrealistic, photorealistic, ultra-detailed, 8K resolution", icon: "fa-camera"},
+      {name: "Anime", color: "#f39c12", prompt: "Anime style, cel shaded, vibrant colors, expressive eyes", icon: "fa-paint-brush"},
+      {name: "Abstract", color: "#e74c3c", prompt: "Abstract expressionism, bold brushstrokes, intense colors, emotional", icon: "fa-palette"},
+      {name: "Surrealism", color: "#9b59b6", prompt: "Surrealist, dreamlike, impossible scenes, symbolic", icon: "fa-cloud"},
+      {name: "Cyberpunk", color: "#1abc9c", prompt: "Cyberpunk, neon lights, futuristic city, high-tech low-life", icon: "fa-robot"},
+      {name: "Steampunk", color: "#d35400", prompt: "Steampunk, Victorian era, brass and copper, steam-powered machinery", icon: "fa-cogs"},
+      {name: "Vaporwave", color: "#8e44ad", prompt: "Vaporwave aesthetics, retro computing, pastel colors, glitch art", icon: "fa-wave-square"},
+      {name: "Pixel Art", color: "#2ecc71", prompt: "Pixel art style, 8-bit graphics, limited color palette", icon: "fa-th"},
+      {name: "Oil Painting", color: "#c0392b", prompt: "Oil painting style, textured canvas, rich colors, visible brushstrokes", icon: "fa-paint-roller"},
+      {name: "Watercolor", color: "#16a085", prompt: "Watercolor painting, soft edges, translucent washes, paper texture", icon: "fa-tint"},
+      {name: "Pop Art", color: "#f1c40f", prompt: "Pop art style, bold colors, comic book inspired, cultural icons", icon: "fa-star"},
+      {name: "Art Nouveau", color: "#27ae60", prompt: "Art Nouveau style, ornate, nature-inspired, flowing lines", icon: "fa-leaf"},
+      {name: "Gothic", color: "#34495e", prompt: "Gothic style, dark, mysterious, ornate architecture", icon: "fa-church"},
+      {name: "Minimalist", color: "#bdc3c7", prompt: "Minimalist style, simple shapes, limited color palette, negative space", icon: "fa-minus-square"},
+      {name: "Impressionist", color: "#3498db", prompt: "Impressionist style, loose brushstrokes, light and color focus", icon: "fa-sun"}
+    ];
+
+    let selectedSize = '1080x1080';
+    let selectedStyles = new Map();
+    let generatedImages = [];
+    let currentModalImageIndex = 0;
+    let stopGeneration = false; 
+
+    function selectSize(element) {
+      document.querySelectorAll('.size-option').forEach(option => option.classList.remove('active'));
+      element.classList.add('active');
+      selectedSize = element.dataset.size;
+    }
+
+    function toggleStyle(element) {
+      const styleName = element.dataset.style;
+      const currentCount = selectedStyles.get(styleName) || 0;
+      updateImageCount(element, currentCount > 0 ? -currentCount : 1);
+    }
+
+    function updateImageCount(element, delta) {
+      const styleName = element.dataset.style;
+      const newCount = Math.max(0, (selectedStyles.get(styleName) || 0) + delta);
+      selectedStyles.set(styleName, newCount);
+      element.querySelector('.image-count').textContent = newCount;
+      element.classList.toggle('active', newCount > 0);
+    }
+
+    function initializeStyleGrid() {
+      const styleGrid = document.getElementById('styleGrid');
+      styles.forEach(style => {
+        const styleOption = document.createElement('div');
+        styleOption.className = 'style-option';
+        styleOption.dataset.style = style.name;
+        styleOption.innerHTML = `
+          <i class="fas ${style.icon}"></i>
+          <div>${style.name}</div>
+          <div class="image-count">0</div>
+          <div class="count-controls">
+            <button onclick="updateImageCount(this.closest('.style-option'), -1)">-</button>
+            <button onclick="updateImageCount(this.closest('.style-option'), 1)">+</button>
+          </div>
+        `;
+        styleOption.style.borderColor = style.color;
+        styleGrid.appendChild(styleOption);
+        styleOption.onclick = (e) => {
+          if (!e.target.closest('button')) {
+            toggleStyle(styleOption);
+          }
+        };
+      });
+    }
+
+    function applyPreset(presetName) {
+      selectedStyles.clear();
+      document.querySelectorAll('.style-option').forEach(option => {
+        option.classList.remove('active');
+        option.querySelector('.image-count').textContent = '0';
+      });
+
+      const totalImages = 20;
+
+      const presets = {
+        threeEach: () => styles.forEach(style => updateStyleOptionDisplay(style.name, 3)),
+        randomMix: () => {
+          for (let i = 0; i < totalImages; i++) {
+            const randomStyle = styles[Math.floor(Math.random() * styles.length)];
+            updateStyleOptionDisplay(randomStyle.name, (selectedStyles.get(randomStyle.name) || 0) + 1);
+          }
+        },
+        topFive: () => styles.slice(0, 5).forEach(style => updateStyleOptionDisplay(style.name, 4)),
+        allOne: () => styles.forEach(style => updateStyleOptionDisplay(style.name, 1)),
+        evenDistribution: () => {
+          const imagesPerStyle = Math.floor(totalImages / styles.length);
+          styles.forEach(style => updateStyleOptionDisplay(style.name, imagesPerStyle));
+        },
+        focusedVariation: () => {
+          const mainStyle = styles[Math.floor(Math.random() * styles.length)];
+          updateStyleOptionDisplay(mainStyle.name, 10);
+          const otherStyles = styles.filter(style => style.name !== mainStyle.name);
+          for (let i = 0; i < 10; i++) {
+            const randomStyle = otherStyles[Math.floor(Math.random() * otherStyles.length)];
+            updateStyleOptionDisplay(randomStyle.name, 1);
+          }
+        }
+      };
+
+      if (presets[presetName]) {
+        presets[presetName]();
+      }
+    }
+
+    function updateStyleOptionDisplay(styleName, count) {
+      selectedStyles.set(styleName, count);
+      const option = document.querySelector(`.style-option[data-style="${styleName}"]`);
+      option.classList.toggle('active', count > 0);
+      option.querySelector('.image-count').textContent = count;
+    }
+
+    function startGeneratingImages() {
+      stopGeneration = false;
+      const stopButton = document.getElementById('stopGenerationButton');
+      stopButton.style.display = 'inline';
+      generateImagesWithRetries();
+    }
+
+    async function generateImagesWithRetries() {
+      const prompt = document.getElementById('prompt').value;
+      const gallery = document.getElementById('imageGallery');
+      generatedImages = [];
+
+      for (const [styleName, count] of selectedStyles.entries()) {
+        const style = styles.find(s => s.name === styleName);
+        for (let i = 0; i < count; i++) {
+          if (stopGeneration) {
+            console.log('Generation stopped.');
+            return;
+          }
+          try {
+            const imageData = await retryGenerateImage(prompt, style, selectedSize, Math.random().toString(36).substring(7), 3);
+            generatedImages.push(imageData);
+            const galleryItem = createGalleryItem(imageData, style);
+            gallery.insertBefore(galleryItem, gallery.firstChild);
+          } catch (error) {
+            alert('Failed to generate image: ' + error.message);
+            console.error('Failed to generate image:', error);
+          }
+        }
+      }
+      stopGeneration = false;
+      document.getElementById('stopGenerationButton').style.display = 'none';
+    }
+
+    async function retryGenerateImage(prompt, style, size, seed, retries, delayFactor = 2, baseDelay = 1000) {
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+          return await simulateImageGeneration(prompt, style, size, seed);
+        } catch (error) {
+          if (attempt >= retries) {
+            throw error;
+          }
+          console.log(`Retrying generation... (${attempt + 1}/${retries})`);
+          await new Promise(resolve => setTimeout(resolve, baseDelay * Math.pow(delayFactor, attempt)));
+        }
+      }
+    }
+
+    async function simulateImageGeneration(prompt, style, size, seed) {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          const [width, height] = size.split('x').map(Number);
+          const imageUrl = `https://picsum.photos/seed/${seed}/${width}/${height}`;
+
+          if (Math.random() < 0.1) {  // Simulating a possible error 10% of the time
+            reject(new Error("Server error occurred!"));
+          } else {
+            resolve({
+              url: imageUrl,
+              prompt,
+              style: style.name,
+              size,
+              seed
+            });
+          }
+        }, 1000);
+      });
+    }
+
+    function stopGeneratingImages() {
+      stopGeneration = true;
+    }
+
+    function createGalleryItem(imageData, style) {
+      const galleryItem = document.createElement('div');
+      galleryItem.className = 'gallery-item';
+
+      const [width, height] = imageData.size.split('x').map(Number);
+      const aspectRatio = (height / width) * 100;
+
+      galleryItem.innerHTML = `
+        <div style="position: relative; width: 100%; padding-bottom: ${aspectRatio}%;">
+          <img src="${imageData.url}" alt="${imageData.prompt}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
+        </div>
+        <div class="style-label">
+          <span>${imageData.style}</span>
+          <input type="checkbox" class="style-checkbox" style="border-color: ${style.color};" onclick="event.stopPropagation();">
+        </div>
+      `;
+
+      galleryItem.addEventListener('dblclick', (e) => {
+        const index = generatedImages.findIndex(img => img.url === galleryItem.querySelector('img').src);
+        openImageModal(index);
+      });
+
+      galleryItem.addEventListener('click', (e) => {
+        const checkbox = galleryItem.querySelector('.style-checkbox');
+        checkbox.checked = !checkbox.checked;
+        e.stopPropagation();
+      });
+
+      galleryItem.querySelector('.style-checkbox').addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+
+      return galleryItem;
+    }
+
+    function selectAll() {
+      document.querySelectorAll('.gallery-item .style-checkbox').forEach(checkbox => checkbox.checked = true);
+    }
+
+    function deselectAll() {
+      document.querySelectorAll('.gallery-item .style-checkbox').forEach(checkbox => checkbox.checked = false);
+    }
+
+    function invertSelection() {
+      document.querySelectorAll('.gallery-item .style-checkbox').forEach(checkbox => {
+        checkbox.checked = !checkbox.checked;
+      });
+    }
+
+    async function exportSelected() {
+      const selectedItems = document.querySelectorAll('.gallery-item .style-checkbox:checked');
+      if (selectedItems.length === 0) {
+        alert('Please select images to export.');
+        return;
+      }
+
+      const zip = new JSZip();
+      let counter = 1;
+
+      for (const checkbox of selectedItems) {
+        const galleryItem = checkbox.closest('.gallery-item');
+        const imgSrc = galleryItem.querySelector('img').src;
+        const style = galleryItem.querySelector('.style-label span').textContent.trim();
+        const response = await fetch(imgSrc);
+        const blob = await response.blob();
+        zip.file(`midimage_${style}_${counter}.png`, blob, {base64: true});
+        counter++;
+      }
+
+      zip.generateAsync({type:"blob"}).then(function(content) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(content);
+        link.download = 'midimage_export.zip';
+        link.click();
+      });
+    }
+
+    function deleteSelected() {
+      const selectedItems = document.querySelectorAll('.gallery-item .style-checkbox:checked');
+      if (selectedItems.length === 0) {
+        alert('Please select images to delete.');
+        return;
+      }
+      if (confirm(`Are you sure you want to delete ${selectedItems.length} selected images?`)) {
+        selectedItems.forEach(checkbox => {
+          const galleryItem = checkbox.closest('.gallery-item');
+          const index = generatedImages.findIndex(img => img.url === galleryItem.querySelector('img').src);
+          if (index > -1) {
+            generatedImages.splice(index, 1);
+          }
+          galleryItem.remove();
+        });
+      }
+    }
+
+    function openImageModal(index) {
+      if (index < 0 || index >= generatedImages.length) {
+        console.error("Index out of bounds when opening modal:", index);
+        return;
+      }
+      const modal = document.getElementById('imageModal');
+      const modalImg = document.getElementById('modalImage');
+      currentModalImageIndex = index;
+      updateModalImage();
+      modal.style.display = "block";
+    }
+
+    function closeImageModal() {
+      document.getElementById('imageModal').style.display = "none";
+    }
+
+    function updateModalImage() {
+      if (currentModalImageIndex >= 0 && currentModalImageIndex < generatedImages.length) {
+        const modalImg = document.getElementById('modalImage');
+        modalImg.src = generatedImages[currentModalImageIndex].url;
+        document.getElementById('modalCheckbox').checked = document.querySelectorAll('.gallery-item .style-checkbox')[currentModalImageIndex].checked;
+      } else {
+        console.error("Invalid currentModalImageIndex:", currentModalImageIndex);
+      }
+    }
+
+    function changeModalImage(direction) {
+      let newIndex = currentModalImageIndex + direction;
+      if (newIndex < 0) newIndex = generatedImages.length - 1;
+      if (newIndex >= generatedImages.length) newIndex = 0;
+      openImageModal(newIndex);
+    }
+
+    function toggleModalCheckbox() {
+      const modalCheckbox = document.getElementById('modalCheckbox');
+      const galleryCheckbox = document.querySelectorAll('.gallery-item .style-checkbox')[currentModalImageIndex];
+      if (galleryCheckbox) {
+        galleryCheckbox.checked = modalCheckbox.checked;
+      }
+    }
+
+    function downloadModalImage() {
+      if (currentModalImageIndex >= 0 && currentModalImageIndex < generatedImages.length) {
+        const modalImg = document.getElementById('modalImage');
+        const style = generatedImages[currentModalImageIndex].style;
+        const link = document.createElement('a');
+        link.href = modalImg.src;
+        link.download = `midimage_${style}_${generatedImages[currentModalImageIndex].size}.png`;
+        link.click();
+      } else {
+        console.error("Invalid currentModalImageIndex for download:", currentModalImageIndex);
+      }
+    }
+
+    function shareModalImage() {
+      if (currentModalImageIndex >= 0 && currentModalImageIndex < generatedImages.length) {
+        const modalImg = document.getElementById('modalImage');
+        if (navigator.share) {
+          navigator.share({
+            title: 'My MIDIMAGE Creation',
+            text: 'Check out this image I created with MIDIMAGE!',
+            url: modalImg.src,
+          });
+        } else {
+          alert('Sharing is not supported on this browser. You can copy the image URL to share manually.');
+        }
+      } else {
+        console.error("Invalid currentModalImageIndex for sharing:", currentModalImageIndex);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initializeStyleGrid);
+  </script>
+</body>
+</html>
+```

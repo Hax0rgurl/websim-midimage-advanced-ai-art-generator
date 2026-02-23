@@ -36,6 +36,9 @@
     .gallery-controls, .preset-buttons { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
     .preset-buttons button { font-size: 12px; padding: 5px; height: auto; }
     #prompt { resize: vertical; min-height: 38px; flex-grow: 1; background-color: #1f1f1f; color: #ededed; }
+    .filter-control { display:flex; align-items:center; gap:8px; color:#cfeee0; }
+    .filter-control select { background:#1f1f1f; color:#ededed; border:1px solid #333; padding:6px; border-radius:4px; }
+    .date-badge { font-size: 10px; color:#cfeee0; background:rgba(0,0,0,0.2); padding:2px 6px; border-radius:3px; margin-left:6px; }
     .image-modal { display: none; position: fixed; z-index: 2; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); }
     .modal-image-container { position: relative; width: 80%; height: 80%; margin: auto; }
     .modal-image { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -82,6 +85,15 @@
       <button onclick="invertSelection()">Invert Select</button>
       <button onclick="exportSelected()">Export Selected</button>
       <button onclick="deleteSelected()">Delete Selected</button>
+      <div class="filter-control" style="margin-left:8px;">
+        <label for="timeFilter">Show:</label>
+        <select id="timeFilter" onchange="applyTimeFilter()">
+          <option value="all">All projects</option>
+          <option value="3m">Last 3 months</option>
+          <option value="6m" selected>Last 6 months</option>
+          <option value="sinceSep2024">Since Sep 2024</option>
+        </select>
+      </div>
     </div>
     <div id="imageGallery"></div>
   </div>
@@ -127,6 +139,12 @@
     let generatedImages = [];
     let currentModalImageIndex = 0;
     let stopGeneration = false; 
+
+    // Utility to format ISO date to short
+    function formatShortDate(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString();
+    }
 
     function selectSize(element) {
       document.querySelectorAll('.size-option').forEach(option => option.classList.remove('active'));
@@ -251,6 +269,7 @@
       }
       stopGeneration = false;
       document.getElementById('stopGenerationButton').style.display = 'none';
+      applyTimeFilter(); // ensure filter applied after generation
     }
 
     async function retryGenerateImage(prompt, style, size, seed, retries, delayFactor = 2, baseDelay = 1000) {
@@ -267,6 +286,7 @@
       }
     }
 
+    // Simulate generation and include a generated date (random recent date)
     async function simulateImageGeneration(prompt, style, size, seed) {
       return new Promise((resolve, reject) => {
         setTimeout(() => {
@@ -276,12 +296,17 @@
           if (Math.random() < 0.1) {  // Simulating a possible error 10% of the time
             reject(new Error("Server error occurred!"));
           } else {
+            // Pick a random date within the last 360 days to simulate historical projects
+            const now = Date.now();
+            const randomPast = now - Math.floor(Math.random() * 360 * 24 * 60 * 60 * 1000);
+            const isoDate = new Date(randomPast).toISOString();
             resolve({
               url: imageUrl,
               prompt,
               style: style.name,
               size,
-              seed
+              seed,
+              date: isoDate
             });
           }
         }, 1000);
@@ -295,6 +320,7 @@
     function createGalleryItem(imageData, style) {
       const galleryItem = document.createElement('div');
       galleryItem.className = 'gallery-item';
+      galleryItem.dataset.date = imageData.date || new Date().toISOString();
 
       const [width, height] = imageData.size.split('x').map(Number);
       const aspectRatio = (height / width) * 100;
@@ -304,7 +330,10 @@
           <img src="${imageData.url}" alt="${imageData.prompt}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
         </div>
         <div class="style-label">
-          <span>${imageData.style}</span>
+          <div style="display:flex; align-items:center;">
+            <span>${imageData.style}</span>
+            <span class="date-badge">${formatShortDate(galleryItem.dataset.date || imageData.date)}</span>
+          </div>
           <input type="checkbox" class="style-checkbox" style="border-color: ${style.color};" onclick="event.stopPropagation();">
         </div>
       `;
@@ -393,7 +422,6 @@
         return;
       }
       const modal = document.getElementById('imageModal');
-      const modalImg = document.getElementById('modalImage');
       currentModalImageIndex = index;
       updateModalImage();
       modal.style.display = "block";
@@ -407,7 +435,10 @@
       if (currentModalImageIndex >= 0 && currentModalImageIndex < generatedImages.length) {
         const modalImg = document.getElementById('modalImage');
         modalImg.src = generatedImages[currentModalImageIndex].url;
-        document.getElementById('modalCheckbox').checked = document.querySelectorAll('.gallery-item .style-checkbox')[currentModalImageIndex].checked;
+        // sync checkbox in modal with the matching gallery item if exists
+        const galleryCheckboxes = Array.from(document.querySelectorAll('.gallery-item .style-checkbox'));
+        const galleryCheckbox = galleryCheckboxes[currentModalImageIndex];
+        document.getElementById('modalCheckbox').checked = galleryCheckbox ? galleryCheckbox.checked : false;
       } else {
         console.error("Invalid currentModalImageIndex:", currentModalImageIndex);
       }
@@ -422,7 +453,8 @@
 
     function toggleModalCheckbox() {
       const modalCheckbox = document.getElementById('modalCheckbox');
-      const galleryCheckbox = document.querySelectorAll('.gallery-item .style-checkbox')[currentModalImageIndex];
+      const galleryCheckboxes = Array.from(document.querySelectorAll('.gallery-item .style-checkbox'));
+      const galleryCheckbox = galleryCheckboxes[currentModalImageIndex];
       if (galleryCheckbox) {
         galleryCheckbox.checked = modalCheckbox.checked;
       }
@@ -458,7 +490,38 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', initializeStyleGrid);
+    // Filter utilities: apply timeframe to hide older gallery items
+    function applyTimeFilter() {
+      const filter = document.getElementById('timeFilter').value;
+      const galleryItems = document.querySelectorAll('.gallery-item');
+      const now = Date.now();
+
+      let threshold = -Infinity;
+      if (filter === '3m') {
+        threshold = now - 90 * 24 * 60 * 60 * 1000;
+      } else if (filter === '6m') {
+        threshold = now - 180 * 24 * 60 * 60 * 1000;
+      } else if (filter === 'sinceSep2024') {
+        threshold = new Date('2024-09-01T00:00:00Z').getTime();
+      } else {
+        threshold = -Infinity;
+      }
+
+      galleryItems.forEach(item => {
+        const dateVal = item.dataset.date ? new Date(item.dataset.date).getTime() : Infinity;
+        if (dateVal >= threshold) {
+          item.style.display = '';
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initializeStyleGrid();
+      // default filter application
+      applyTimeFilter();
+    });
   </script>
 </body>
 </html>
